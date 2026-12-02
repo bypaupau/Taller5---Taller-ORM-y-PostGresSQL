@@ -3,6 +3,8 @@ import { FotosModule } from './fotos/fotos.module.js';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AlbumesModule } from './albumes/albumes.module.js';
+import { UsuariosModule } from './usuarios/usuarios.module.js';
+import { AuthModule } from './auth/auth.module.js';
 
 @Module({
   imports: [
@@ -23,6 +25,8 @@ import { AlbumesModule } from './albumes/albumes.module.js';
     }),
     FotosModule,
     AlbumesModule,
+    UsuariosModule,
+    AuthModule,
   ],
 })
 export class AppModule {}

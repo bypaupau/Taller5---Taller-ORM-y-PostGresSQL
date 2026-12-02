@@ -10,11 +10,13 @@ import {
   Patch,
   Post,
 } from '@nestjs/common';
+import { Public } from '../auth/dto/decorators.js';
 import { Album } from '../fotos/entities/album.entity.js';
 import { AlbumesService } from './albumes.service.js';
 import { CreateAlbumDto } from './dto/create-album.dto.js';
 import { UpdateAlbumDto } from './dto/update-album.dto.js';
 
+@Public() // todo el controlador queda abierto
 @Controller('albumes')
 export class AlbumesController {
   constructor(private readonly albumesService: AlbumesService) {}

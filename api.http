@@ -105,3 +105,67 @@ DELETE {{api}}/albumes/4
 
 ### Álbum eliminado (404)
 GET {{api}}/albumes/4
+
+### ===== Sesión 6: autenticación y roles =====
+### Antes: npm run seed (crea admin@album.com / Admin12345)
+
+### Crear foto sin token (401 Token no proporcionado)
+POST {{api}}/fotos
+Content-Type: application/json
+
+{ "titulo": "Sin sesión", "calificacion": 3, "ruta": "https://picsum.photos/id/5/600/400" }
+
+### Registrar a Ana (201, sin password en la respuesta)
+POST {{api}}/auth/registro
+Content-Type: application/json
+
+{ "nombre": "Ana", "email": "ana@uees.edu.ec", "password": "Secreta123" }
+
+### Registrar el mismo correo (409 El registro ya existe)
+POST {{api}}/auth/registro
+Content-Type: application/json
+
+{ "nombre": "Ana", "email": "ana@uees.edu.ec", "password": "Secreta123" }
+
+### Login de Ana (200 con access_token)
+# @name loginAna
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "ana@uees.edu.ec", "password": "Secreta123" }
+
+### Login con contraseña incorrecta (401 Credenciales incorrectas)
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "ana@uees.edu.ec", "password": "mala" }
+
+### Perfil de Ana (200, requiere token)
+GET {{api}}/auth/perfil
+Authorization: Bearer {{loginAna.response.body.access_token}}
+
+### Ana crea una foto (201, crear requiere sesión)
+# @name fotoAna
+POST {{api}}/fotos
+Content-Type: application/json
+Authorization: Bearer {{loginAna.response.body.access_token}}
+
+{ "titulo": "Foto de Ana", "calificacion": 4, "ruta": "https://picsum.photos/id/7/600/400" }
+
+### Ana intenta eliminar la foto (403 No tienes permiso)
+DELETE {{api}}/fotos/{{fotoAna.response.body.id}}
+Authorization: Bearer {{loginAna.response.body.access_token}}
+
+### Login del admin (200 con access_token)
+# @name loginAdmin
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@album.com", "password": "Admin12345" }
+
+### El admin elimina la foto (204 sin cuerpo)
+DELETE {{api}}/fotos/{{fotoAna.response.body.id}}
+Authorization: Bearer {{loginAdmin.response.body.access_token}}
+
+### Leer sigue siendo público (200 sin token)
+GET {{api}}/fotos?limit=3

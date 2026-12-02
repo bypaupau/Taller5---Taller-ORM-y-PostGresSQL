@@ -1,16 +1,18 @@
 import { NestFactory } from '@nestjs/core';
+import bcrypt from 'bcrypt';
 import { DataSource } from 'typeorm';
 import { AppModule } from './app.module.js';
 import { Foto } from './fotos/entities/foto.entity.js';
 import { Album } from './fotos/entities/album.entity.js';
 import { Etiqueta } from './fotos/entities/etiqueta.entity.js';
+import { Rol, Usuario } from './usuarios/usuario.entity.js';
 
 const app = await NestFactory.createApplicationContext(AppModule);
 const ds = app.get(DataSource);
 
 // Vacía las tablas (la intermedia primero) y reinicia los ids
 await ds.query(
-  'TRUNCATE fotos_etiquetas, fotos, etiquetas, albumes RESTART IDENTITY CASCADE',
+  'TRUNCATE fotos_etiquetas, fotos, etiquetas, albumes, usuarios RESTART IDENTITY CASCADE',
 );
 
 const albumes = await ds
@@ -41,5 +43,13 @@ for (let i = 1; i <= 20; i++) {
   });
 }
 
-console.log('3 álbumes, 6 etiquetas y 20 fotos insertadas');
+// Usuario administrador (la contraseña se guarda hasheada)
+await ds.getRepository(Usuario).save({
+  nombre: 'Admin',
+  email: 'admin@album.com',
+  password: await bcrypt.hash('Admin12345', 10),
+  rol: Rol.ADMIN,
+});
+
+console.log('3 álbumes, 6 etiquetas, 20 fotos y 1 admin insertados');
 await app.close();

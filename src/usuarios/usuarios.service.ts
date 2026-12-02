@@ -1,0 +1,30 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Usuario } from './usuario.entity.js';
+
+@Injectable()
+export class UsuariosService {
+  constructor(
+    @InjectRepository(Usuario)
+    private readonly usuariosRepo: Repository<Usuario>,
+  ) {}
+
+  // Incluye el password (que tiene select: false) para poder verificarlo en el login
+  findByEmailConPassword(email: string) {
+    return this.usuariosRepo.findOne({
+      where: { email },
+      select: { id: true, nombre: true, email: true, rol: true, password: true },
+    });
+  }
+
+  findById(id: number) {
+    return this.usuariosRepo.findOneBy({ id });
+  }
+
+  async create(datos: Pick<Usuario, 'nombre' | 'email' | 'password'>) {
+    const usuario = await this.usuariosRepo.save(this.usuariosRepo.create(datos));
+    const { password, ...sinPassword } = usuario;
+    return sinPassword;
+  }
+}
