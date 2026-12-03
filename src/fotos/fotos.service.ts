@@ -1,6 +1,13 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, type FindOptionsWhere, ILike, In, Repository } from 'typeorm';
+import type { UsuarioToken } from '../auth/dto/decorators.js';
+import { Rol } from '../usuarios/usuario.entity.js';
 import type { CreateFotoDto } from './dto/create-foto.dto.js';
 import type { UpdateFotoDto } from './dto/update-foto.dto.js';
 import { Etiqueta } from './entities/etiqueta.entity.js';
@@ -105,9 +112,13 @@ export class FotosService {
     return foto;
   }
 
-  async create({ albumId, etiquetas, ...datos }: CreateFotoDto): Promise<Foto> {
+  async create(
+    { albumId, etiquetas, ...datos }: CreateFotoDto,
+    autorId: number,
+  ): Promise<Foto> {
     const foto = this.fotoRepo.create({
       ...datos,
+      autor: { id: autorId }, // Reto: la foto queda a nombre de quien la crea
       album: albumId ? { id: albumId } : null,
       etiquetas: await this.buscarOCrearEtiquetas(etiquetas),
     });
@@ -125,8 +136,16 @@ export class FotosService {
     return [...existentes, ...(await this.etiquetasRepo.save(nuevas))];
   }
 
-  async update(id: number, { albumId, etiquetas, ...datos }: UpdateFotoDto): Promise<Foto> {
+  async update(
+    id: number,
+    { albumId, etiquetas, ...datos }: UpdateFotoDto,
+    usuario: UsuarioToken,
+  ): Promise<Foto> {
     const foto = await this.findOne(id); // 404 si no existe
+    // Reto: solo el autor de la foto o un admin pueden editarla
+    if (foto.autorId !== usuario.sub && usuario.rol !== Rol.ADMIN) {
+      throw new ForbiddenException('Solo el autor o un administrador puede editar esta foto');
+    }
     Object.assign(foto, datos);
     if (albumId !== undefined) {
       // albumId: null quita la foto de su álbum

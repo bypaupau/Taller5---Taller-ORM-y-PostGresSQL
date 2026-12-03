@@ -169,3 +169,55 @@ Authorization: Bearer {{loginAdmin.response.body.access_token}}
 
 ### Leer sigue siendo público (200 sin token)
 GET {{api}}/fotos?limit=3
+
+### ===== Reto sesión 6: cada foto con su autor =====
+### Corre primero "Login de Ana" de la sección anterior
+
+### Ana crea una foto: queda con autorId de Ana (201)
+# @name fotoReto
+POST {{api}}/fotos
+Content-Type: application/json
+Authorization: Bearer {{loginAna.response.body.access_token}}
+
+{ "titulo": "Malecón 2000", "calificacion": 4.5, "ruta": "https://picsum.photos/id/9/600/400" }
+
+### Ana edita su propia foto (200)
+PATCH {{api}}/fotos/{{fotoReto.response.body.id}}
+Content-Type: application/json
+Authorization: Bearer {{loginAna.response.body.access_token}}
+
+{ "calificacion": 5 }
+
+### Registrar a Beto (201)
+POST {{api}}/auth/registro
+Content-Type: application/json
+
+{ "nombre": "Beto", "email": "beto@uees.edu.ec", "password": "Secreta123" }
+
+### Login de Beto (200)
+# @name loginBeto
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "email": "beto@uees.edu.ec", "password": "Secreta123" }
+
+### Beto intenta editar la foto de Ana (403 Solo el autor o un administrador...)
+PATCH {{api}}/fotos/{{fotoReto.response.body.id}}
+Content-Type: application/json
+Authorization: Bearer {{loginBeto.response.body.access_token}}
+
+{ "titulo": "Esta foto ahora es mía" }
+
+### El admin sí puede editar la foto de Ana (200)
+PATCH {{api}}/fotos/{{fotoReto.response.body.id}}
+Content-Type: application/json
+Authorization: Bearer {{loginAdmin.response.body.access_token}}
+
+{ "titulo": "Malecón 2000 (revisada)" }
+
+### No se puede falsificar el autor desde el body (400: autorId no está en el DTO)
+PATCH {{api}}/fotos/{{fotoReto.response.body.id}}
+Content-Type: application/json
+Authorization: Bearer {{loginAna.response.body.access_token}}
+
+{ "autorId": 3 }

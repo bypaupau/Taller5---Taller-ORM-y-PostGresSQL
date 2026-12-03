@@ -1,9 +1,16 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { In, type Repository } from 'typeorm';
+import type { UsuarioToken } from '../auth/dto/decorators.js';
+import { Rol } from '../usuarios/usuario.entity.js';
 import { Etiqueta } from './entities/etiqueta.entity.js';
 import { Foto } from './entities/foto.entity.js';
 import { FotosService } from './fotos.service.js';
+
+// Usuarios de prueba (lo que el AuthGuard deja en request.usuario)
+const ana: UsuarioToken = { sub: 2, email: 'ana@uees.edu.ec', rol: Rol.USUARIO };
+const beto: UsuarioToken = { sub: 3, email: 'beto@uees.edu.ec', rol: Rol.USUARIO };
+const admin: UsuarioToken = { sub: 1, email: 'admin@album.com', rol: Rol.ADMIN };
 
 describe('FotosService', () => {
   let service: FotosService;
@@ -53,22 +60,23 @@ describe('FotosService', () => {
       ruta: 'https://picsum.photos/id/1/600/400',
       albumId: 2,
       etiquetas: [' Playa ', 'faro', 'playa'],
-    });
+    }, ana.sub);
 
     expect(creada).toMatchObject({ id: 3, titulo: 'Laguna de Quilotoa' });
     expect(etiquetasRepo.save).toHaveBeenCalledWith([{ nombre: 'faro' }]);
     expect(repo.save).toHaveBeenCalledWith(
       expect.objectContaining({
         album: { id: 2 },
+        autor: { id: ana.sub },
         etiquetas: [{ id: 1, nombre: 'playa' }, { id: 10, nombre: 'faro' }],
       }),
     );
   });
 
   it('actualiza parcialmente una foto', async () => {
-    repo.findOne.mockResolvedValue({ id: 1, titulo: 'Atardecer', calificacion: 4.5 });
+    repo.findOne.mockResolvedValue({ id: 1, titulo: 'Atardecer', calificacion: 4.5, autorId: ana.sub });
 
-    await expect(service.update(1, { calificacion: 0 })).resolves.toMatchObject({
+    await expect(service.update(1, { calificacion: 0 }, ana)).resolves.toMatchObject({
       id: 1,
       titulo: 'Atardecer',
       calificacion: 0,
@@ -84,10 +92,10 @@ describe('FotosService', () => {
   });
 
   it('al actualizar cambia el álbum y reemplaza las etiquetas', async () => {
-    const foto = { id: 21, titulo: 'Cerro Santa Ana', album: { id: 2 }, etiquetas: [] };
+    const foto = { id: 21, titulo: 'Cerro Santa Ana', album: { id: 2 }, etiquetas: [], autorId: ana.sub };
     repo.findOne.mockResolvedValue(foto);
 
-    await service.update(21, { albumId: 3, etiquetas: ['playa'] });
+    await service.update(21, { albumId: 3, etiquetas: ['playa'] }, ana);
 
     expect(repo.save).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -96,6 +104,21 @@ describe('FotosService', () => {
         etiquetas: [{ id: 1, nombre: 'playa' }],
       }),
     );
+  });
+
+  it('no deja editar la foto a quien no es el autor', async () => {
+    repo.findOne.mockResolvedValue({ id: 21, titulo: 'Foto de Ana', autorId: ana.sub });
+
+    await expect(service.update(21, { titulo: 'Hackeada' }, beto)).rejects.toThrow(ForbiddenException);
+    expect(repo.save).not.toHaveBeenCalled();
+  });
+
+  it('el admin puede editar la foto de otro usuario', async () => {
+    repo.findOne.mockResolvedValue({ id: 21, titulo: 'Foto de Ana', autorId: ana.sub });
+
+    await expect(service.update(21, { titulo: 'Revisada' }, admin)).resolves.toMatchObject({
+      titulo: 'Revisada',
+    });
   });
 
   it('elimina una foto existente', async () => {

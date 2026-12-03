@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  JoinColumn,
   JoinTable,
   ManyToMany,
   ManyToOne,
@@ -10,6 +11,7 @@ import {
 } from 'typeorm';
 import { Album } from './album.entity.js';
 import { Etiqueta } from './etiqueta.entity.js';
+import { Usuario } from '../../usuarios/usuario.entity.js';
 
 @Entity('fotos')
 export class Foto {
@@ -43,6 +45,15 @@ export class Foto {
     nullable: true,
   })
   album: Album | null;
+
+  // Reto sesión 6: N:1 Muchas fotos pertenecen a un autor (usuario)
+  @ManyToOne(() => Usuario, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'autor_id' })
+  autor: Usuario | null;
+
+  // Solo el id del autor: así la respuesta no expone el email del usuario
+  @Column({ name: 'autor_id', type: 'int', nullable: true })
+  autorId: number | null;
 
   // N:M Una foto tiene muchas etiquetas y viceversa
   @ManyToMany(() => Etiqueta, (etiqueta) => etiqueta.fotos)
